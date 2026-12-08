@@ -5,12 +5,13 @@ import { Input } from "@/components/Input";
 import { verifyUser } from "@/db/users";
 import { User } from "@/lib/types";
 import Link from "next/link";
-import { redirect } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 
 export default function Home() {
-  const newUser: User = { id: 0, email: "", fullname: "", password: "" };
+  const router = useRouter();
+  const newUser: User = { userID: 0, email: "", fullName: "", password: "", role: null };
   const [user, setUser] = useState<User>(newUser);
   const [loading, setLoading] = useState(false);
 
@@ -25,13 +26,18 @@ export default function Home() {
       return;
     }
     setLoading(true);
-    const isValid = await verifyUser(user);
-    if (isValid) {
-      redirect("/dashboard");
-    } else {
-      toast.error("Email or password is wrong");
+    try {
+      const verified = await verifyUser(user);
+      if (verified) {
+        router.push(verified.role === "STAFF" ? "/admin" : "/dashboard");
+      } else {
+        toast.error("Email or password is wrong");
+      }
+    } catch {
+      toast.error("Something went wrong. Please try again.");
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
   };
 
   const handleChange =

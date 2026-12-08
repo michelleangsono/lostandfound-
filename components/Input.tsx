@@ -6,19 +6,60 @@ export const Input: React.FC<InputProps> = ({
   rightElement,
   id,
   error,
+  type,
+  options,
   ...props
 }) => {
+  const fieldClassName = `w-full bg-[#161616] border ${error ? "border-[#e25c5c]" : "border-transparent"} focus:border-blue-500 rounded-lg px-3 py-3 text-sm text-white placeholder-gray-500 outline-none transition-colors`;
+
   return (
     <div className="flex flex-col gap-2 w-full">
       <label htmlFor={id} className="text-sm font-medium text-gray-200">
         {label}
       </label>
       <div className="relative flex items-center w-full">
-        <input
-          id={id}
-          className={`w-full bg-[#161616] border ${error ? "border-[#e25c5c]" : "border-transparent"} focus:border-blue-500 rounded-lg px-3 py-3 text-sm text-white placeholder-gray-500 outline-none transition-colors`}
-          {...props}
-        />
+        {type === "dropdown" ? (
+          <select
+            id={id}
+            name={props.name}
+            disabled={props.disabled}
+            required={props.required}
+            value={props.value as string | number | readonly string[] | undefined}
+            onChange={
+              props.onChange as unknown as React.ChangeEventHandler<HTMLSelectElement>
+            }
+            aria-invalid={error ? true : undefined}
+            className={`${fieldClassName} appearance-none cursor-pointer`}
+          >
+            {(options ?? [
+              { label: "Student", value: "STUDENT" },
+              { label: "Staff", value: "STAFF" },
+            ]).map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <input id={id} className={fieldClassName} {...props} />
+        )}
+
+        {type === "dropdown" && !rightElement && (
+          <svg
+            className="pointer-events-none absolute right-3 text-gray-500"
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <polyline points="6 9 12 15 18 9" />
+          </svg>
+        )}
+
         {rightElement && (
           <div className="absolute right-3 text-gray-500 cursor-pointer hover:text-gray-300">
             {rightElement}

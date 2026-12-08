@@ -1,7 +1,7 @@
 "use client";
 
 import { Bell, Search, SlidersHorizontal } from "lucide-react";
-import { Item } from "@/lib/types";
+import { ItemWithDetail } from "@/lib/types";
 import { FilterBar } from "./FilterBar";
 import { ItemCard } from "./ItemCard";
 
@@ -12,64 +12,85 @@ export function HomeView({
   selectedCategory,
   setSelectedCategory,
   selectedZone,
-  setSelectedZone,
   claimStatusFilter,
-  setClaimStatusFilter,
   searchQuery,
   onSearchChange,
   onSelectItem,
   onOpenFilter,
   onReport,
+  unreadCount,
+  onOpenNotifications,
+  userName,
 }: {
-  items: Item[];
+  items: ItemWithDetail[];
   loading: boolean;
   categories: string[];
   selectedCategory: string;
   setSelectedCategory: (cat: string) => void;
   selectedZone: string;
-  setSelectedZone: (zone: string) => void;
   claimStatusFilter: "all" | "available" | "claimed";
-  setClaimStatusFilter: (status: "all" | "available" | "claimed") => void;
   searchQuery: string;
   onSearchChange: (q: string) => void;
-  onSelectItem: (item: Item) => void;
+  onSelectItem: (item: ItemWithDetail) => void;
   onOpenFilter: () => void;
   onReport: () => void;
+  unreadCount: number;
+  onOpenNotifications: () => void;
+  userName?: string | null;
 }) {
-  const filtered = items.filter((item) => {
-    if (selectedCategory !== "All" && item.category !== selectedCategory)
-      return false;
-    if (selectedZone !== "All" && item.zone !== selectedZone) return false;
-    if (claimStatusFilter === "available" && item.isclaim) return false;
-    if (claimStatusFilter === "claimed" && !item.isclaim) return false;
-    if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase();
-      const match =
-        item.name.toLowerCase().includes(q) ||
-        item.zone?.toLowerCase().includes(q) ||
-        item.category?.toLowerCase().includes(q);
-      if (!match) return false;
-    }
-    return true;
-  }).sort((a, b) => {
-    if (a.isclaim === b.isclaim) return 0;
-    return a.isclaim ? 1 : -1;
-  });
+  const filtered = items
+    .filter((item) => {
+      if (
+        selectedCategory !== "All" &&
+        item.category?.name !== selectedCategory
+      )
+        return false;
+      if (selectedZone !== "All" && item.zoneLabel !== selectedZone)
+        return false;
+      if (claimStatusFilter === "available" && item.isClaimed) return false;
+      if (claimStatusFilter === "claimed" && !item.isClaimed) return false;
+      if (searchQuery.trim()) {
+        const q = searchQuery.toLowerCase();
+        const match =
+          (item.name ?? "").toLowerCase().includes(q) ||
+          (item.zoneLabel ?? "").toLowerCase().includes(q) ||
+          (item.location ?? "").toLowerCase().includes(q) ||
+          (item.category?.name ?? "").toLowerCase().includes(q);
+        if (!match) return false;
+      }
+      return true;
+    })
+    .sort((a, b) => {
+      if (a.isClaimed === b.isClaimed) return 0;
+      return a.isClaimed ? 1 : -1;
+    });
 
   return (
     <>
       <header className="bg-[#0f3d79] px-5 pt-12 pb-5 flex flex-col gap-5 flex-shrink-0">
         <div className="flex justify-between items-start">
           <div>
-            <p className="text-blue-100/90 text-sm mb-0.5">Good morning</p>
+            <p className="text-blue-100/90 text-sm mb-0.5">Welcome back</p>
             <h1 className="text-[26px] leading-none font-bold text-white tracking-tight">
-              Michelle
+              {userName || "there"}
             </h1>
           </div>
-          <div className="relative mt-1">
+          <button
+            onClick={onOpenNotifications}
+            className="relative mt-1 p-1 -m-1 rounded-full hover:bg-white/10 transition-colors"
+            aria-label={
+              unreadCount > 0
+                ? `${unreadCount} unread notifications`
+                : "Notifications"
+            }
+          >
             <Bell className="text-white" size={24} />
-            <div className="absolute -top-0.5 -right-0.5 w-3 h-3 bg-orange-400 rounded-full border-2 border-[#0f3d79]"></div>
-          </div>
+            {unreadCount > 0 && (
+              <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 bg-orange-400 rounded-full border-2 border-[#0f3d79] text-[10px] font-bold text-black flex items-center justify-center">
+                {unreadCount > 9 ? "9+" : unreadCount}
+              </span>
+            )}
+          </button>
         </div>
         <div className="bg-white rounded-xl px-4 py-2.5 flex items-center gap-2 shadow-sm">
           <Search className="text-zinc-400" size={20} />
@@ -131,7 +152,7 @@ export function HomeView({
           ) : (
             filtered.map((item) => (
               <ItemCard
-                key={item.id}
+                key={item.itemID}
                 item={item}
                 onClick={() => onSelectItem(item)}
               />
@@ -140,16 +161,16 @@ export function HomeView({
 
           <div className="bg-[#151515] rounded-[24px] p-6 flex flex-col items-center text-center mt-4 border border-zinc-800/80 mb-6">
             <h3 className="text-white font-semibold text-[17px] mb-1.5">
-              Not seeing your item?
+              Something not right with an item?
             </h3>
             <p className="text-[14px] text-zinc-400 mb-5 leading-snug px-2">
-              File a report and staff will check the room and cameras.
+              Let staff know about incorrect details or a claim issue.
             </p>
             <button
               onClick={onReport}
               className="w-full py-3.5 rounded-[14px] border border-[#2563eb]/30 text-[#3b82f6] font-semibold text-[15px] hover:bg-blue-900/20 transition-colors"
             >
-              Report a missing item
+              Report an issue
             </button>
           </div>
         </div>

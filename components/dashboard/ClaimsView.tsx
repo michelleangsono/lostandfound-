@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowLeft, Search } from "lucide-react";
-import { Item } from "@/lib/types";
+import { ItemWithDetail } from "@/lib/types";
 import { ItemCard } from "./ItemCard";
 
 export function ClaimsView({
@@ -10,9 +10,9 @@ export function ClaimsView({
   onSelectItem,
   onBack,
 }: {
-  items: Item[];
+  items: ItemWithDetail[];
   loading: boolean;
-  onSelectItem: (item: Item) => void;
+  onSelectItem: (item: ItemWithDetail) => void;
   onBack: () => void;
 }) {
   return (
@@ -46,7 +46,7 @@ export function ClaimsView({
           ) : (
             items.map((item) => (
               <ItemCard
-                key={item.id}
+                key={item.itemID}
                 item={item}
                 onClick={() => onSelectItem(item)}
               />

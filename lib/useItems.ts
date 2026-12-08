@@ -1,110 +1,201 @@
 "use client"
 
-import { useState, useEffect, useCallback } from "react"
-import { Item } from "@/lib/types"
+import { useCallback, useEffect, useState } from "react"
+import { getCurrentUser } from "@/lib/auth"
+import { AppNotification, ItemWithDetail, Report } from "@/lib/types"
 
-export function getCurrentUserId(): number | null {
-  if (typeof window === "undefined") return null
-  try {
-    const raw = sessionStorage.getItem("user")
-    if (raw) {
-      const user = JSON.parse(raw)
-      return user.id ?? null
-    }
-  } catch {
-    // ignore
-  }
-  return null
+export { clearCurrentUser, getCurrentUser, getCurrentUserId } from "@/lib/auth"
+
+export interface ReportInput {
+  itemID: number
+  reportType: string
+  description: string
+}
+
+async function readJson<T>(res: Response): Promise<T> {
+  const data = (await res.json().catch(() => ({}))) as { error?: string }
+  if (!res.ok) throw new Error(data.error ?? "Request failed")
+  return data as unknown as T
 }
 
 export function useItems() {
-  const [items, setItems] = useState<Item[]>([])
+  const [items, setItems] = useState<ItemWithDetail[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
-  const [userItems, setUserItems] = useState<Item[]>([])
+  const [userItems, setUserItems] = useState<ItemWithDetail[]>([])
   const [userItemsLoading, setUserItemsLoading] = useState(false)
+
+  const [myReports, setMyReports] = useState<Report[]>([])
+  const [myReportsLoading, setMyReportsLoading] = useState(false)
+
+  const [notifications, setNotifications] = useState<AppNotification[]>([])
+  const [notificationsLoading, setNotificationsLoading] = useState(false)
+
+  const fetchItems = useCallback(
+    async (claimedBy?: number): Promise<ItemWithDetail[]> => {
+      const url = claimedBy
+        ? `/api/items?claimedBy=${claimedBy}`
+        : "/api/items"
+      const res = await fetch(url)
+      return readJson<ItemWithDetail[]>(res)
+    },
+    []
+  )
+
+  const refresh = useCallback(async (): Promise<ItemWithDetail[]> => {
+    const next = await fetchItems()
+    setItems(next)
+    return next
+  }, [fetchItems])
 
   useEffect(() => {
     let cancelled = false
-    fetch("/api/items")
-      .then((res) => res.json())
+
+    fetchItems()
       .then((data) => {
-        if (!cancelled) setItems(Array.isArray(data) ? data : [])
+        if (!cancelled) setItems(data)
       })
-      .catch(() => {
-        if (!cancelled) setError("Failed to fetch items")
+      .catch((err) => {
+        if (!cancelled) {
+          setError(err instanceof Error ? err.message : "Failed to fetch items")
+        }
       })
       .finally(() => {
         if (!cancelled) setLoading(false)
       })
+
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [fetchItems])
 
-  const fetchUserItems = useCallback(async (userid: number) => {
-    setUserItemsLoading(true)
+  const fetchUserItems = useCallback(
+    async (userID: number) => {
+      setUserItemsLoading(true)
+      try {
+        setUserItems(await fetchItems(userID))
+      } catch {
+        setUserItems([])
+      } finally {
+        setUserItemsLoading(false)
+      }
+    },
+    [fetchItems]
+  )
+
+  const fetchMyReports = useCallback(async (userID: number) => {
+    setMyReportsLoading(true)
     try {
-      const res = await fetch(`/api/items?userid=${userid}`)
-      const data = await res.json()
-      if (!res.ok) throw new Error(data.error)
-      setUserItems(data)
+      const res = await fetch(`/api/reports?userID=${userID}`)
+      setMyReports(await readJson<Report[]>(res))
     } catch {
-      setUserItems([])
+      setMyReports([])
     } finally {
-      setUserItemsLoading(false)
+      setMyReportsLoading(false)
     }
   }, [])
 
-  const toggleClaim = async (itemId: number) => {
-    const item = items.find((i) => i.id === itemId)
-    if (!item) return
-
-    const wasClaimed = item.isclaim === true
-    const nextIsClaim = !wasClaimed
-    const nextUserId = nextIsClaim ? getCurrentUserId() : null
-
-    setItems((prev) =>
-      prev.map((i) =>
-        i.id === itemId ? { ...i, isclaim: nextIsClaim, userid: nextUserId } : i,
-      ),
-    )
-
+  const fetchNotifications = useCallback(async (userID: number) => {
+    setNotificationsLoading(true)
     try {
-      const res = await fetch("/api/items", {
+      const res = await fetch(`/api/notifications?userID=${userID}`)
+      setNotifications(await readJson<AppNotification[]>(res))
+    } catch {
+      setNotifications([])
+    } finally {
+      setNotificationsLoading(false)
+    }
+  }, [])
+
+  const markNotificationRead = useCallback(
+    async (userID: number, notificationID: number) => {
+      setNotifications((prev) =>
+        prev.map((notification) =>
+          notification.id === notificationID
+            ? { ...notification, isRead: true }
+            : notification
+        )
+      )
+
+      const res = await fetch("/api/notifications", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: itemId, isclaim: nextIsClaim, userid: nextUserId }),
+        body: JSON.stringify({ userID, notificationID }),
       })
-      if (!res.ok) {
-        const data = await res.json()
-        throw new Error(data.error)
-      }
-    } catch {
-      setItems((prev) =>
-        prev.map((i) =>
-          i.id === itemId ? { ...i, isclaim: wasClaimed, userid: item.userid } : i,
-        ),
-      )
-    }
-  }
+      await readJson<unknown>(res)
+    },
+    []
+  )
 
-  const addItem = async (newItem: { name: string; category: string; zone: string; image?: string }) => {
-    try {
-      const res = await fetch("/api/items", {
-        method: "POST",
+  const markAllNotificationsRead = useCallback(async (userID: number) => {
+    setNotifications((prev) =>
+      prev.map((notification) => ({ ...notification, isRead: true }))
+    )
+
+    const res = await fetch("/api/notifications", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ userID }),
+    })
+    await readJson<unknown>(res)
+  }, [])
+
+  const toggleClaim = useCallback(
+    async (itemID: number): Promise<ItemWithDetail | null> => {
+      const user = getCurrentUser()
+      if (!user) throw new Error("Please sign in again")
+
+      const existing = items.find((item) => item.itemID === itemID)
+      const ownClaim =
+        existing?.claims.some((claim) => claim.userID === user.userID) ??
+        false
+
+      const res = await fetch("/api/claims", {
+        method: ownClaim ? "DELETE" : "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...newItem, isclaim: false, userid: null }),
+        body: JSON.stringify({ itemID, userID: user.userID }),
       })
-      const data = await res.json()
-      if (!res.ok) throw new Error(data.error)
-      setItems((prev) => [data, ...prev])
-      return true
-    } catch {
-      return false
-    }
-  }
+      await readJson<unknown>(res)
 
-  return { items, loading, error, userItems, userItemsLoading, fetchUserItems, toggleClaim, addItem }
+      const next = await refresh()
+      await fetchUserItems(user.userID)
+
+      return next.find((item) => item.itemID === itemID) ?? null
+    },
+    [items, refresh, fetchUserItems]
+  )
+
+  const submitReport = useCallback(async (input: ReportInput) => {
+    const user = getCurrentUser()
+    if (!user) throw new Error("Please sign in again")
+
+    const res = await fetch("/api/reports", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...input, userID: user.userID }),
+    })
+    await readJson<unknown>(res)
+    return true
+  }, [])
+
+  return {
+    items,
+    loading,
+    error,
+    userItems,
+    userItemsLoading,
+    fetchUserItems,
+    myReports,
+    myReportsLoading,
+    fetchMyReports,
+    notifications,
+    notificationsLoading,
+    fetchNotifications,
+    markNotificationRead,
+    markAllNotificationsRead,
+    toggleClaim,
+    submitReport,
+    refresh,
+  }
 }

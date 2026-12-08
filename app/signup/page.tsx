@@ -5,16 +5,18 @@ import { Input } from "@/components/Input";
 import { createUser } from "@/db/users";
 import { User } from "@/lib/types";
 import Link from "next/link";
-import { redirect } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 
 export default function SignupPage() {
+  const router = useRouter();
   const [user, setUser] = useState<User>({
-    id: 0,
+    userID: 0,
     email: "",
-    fullname: "",
+    fullName: "",
     password: "",
+    role: "STUDENT",
   });
   const [loading, setLoading] = useState(false);
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -27,8 +29,12 @@ export default function SignupPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!user.fullname || !user.email || !user.password) {
+    if (!user.fullName || !user.email || !user.password) {
       toast.error("Please fill in all fields");
+      return;
+    }
+    if (!user.role) {
+      toast.error("Please select a role");
       return;
     }
     if (!user.email.endsWith("@bsj.sch.id")) {
@@ -44,9 +50,14 @@ export default function SignupPage() {
       return;
     }
     setLoading(true);
-    await createUser(user);
-    setLoading(false);
-    redirect("/");
+    try {
+      await createUser(user);
+      router.push("/");
+    } catch {
+      toast.error("Could not create your account. Please try again.");
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -59,8 +70,8 @@ export default function SignupPage() {
             id="fullname"
             label="Full name"
             placeholder="Your full name"
-            value={user.fullname ?? ""}
-            onChange={handleChange("fullname")}
+            value={user.fullName ?? ""}
+            onChange={handleChange("fullName")}
           />
 
           <Input
@@ -93,6 +104,18 @@ export default function SignupPage() {
                 ? "Passwords do not match"
                 : undefined
             }
+          />
+
+          <Input
+            id="role"
+            type="dropdown"
+            label="Role"
+            value={user.role ?? "STUDENT"}
+            onChange={handleChange("role")}
+            options={[
+              { label: "Student", value: "STUDENT" },
+              { label: "Staff", value: "STAFF" },
+            ]}
           />
 
           <label

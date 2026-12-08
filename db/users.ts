@@ -1,8 +1,8 @@
 import { db } from "@/lib/supabase"
-import { User } from "@/lib/types"
+import { AuthUser, User } from "@/lib/types"
 
-export const createUser = async ({ email, fullname, password }: User) => {
-    const { data, error } = await db.from("users").insert({ email, fullname, password })
+export const createUser = async ({ email, fullName, password, role }: User) => {
+    const { error } = await db.from("users").insert({ email, fullName, password, role })
     if (error) {
         console.error("Error creating user:", error)
         throw error
@@ -10,15 +10,25 @@ export const createUser = async ({ email, fullname, password }: User) => {
     return true
 }
 
-export const verifyUser = async ({ email, password }: User): Promise<boolean> => {
-    const { data, error } = await db.from("users").select("*").eq("email", email).eq("password", password)
+export const verifyUser = async ({
+    email,
+    password,
+}: Pick<User, "email" | "password">): Promise<AuthUser | null> => {
+    const { data, error } = await db
+        .from("users")
+        .select("userID,email,fullName,role")
+        .eq("email", email)
+        .eq("password", password)
+        .limit(1)
+
     if (error) {
         console.error("Error verifying user:", error)
         throw error
     }
-    if (data && data.length > 0) {
-        sessionStorage.setItem("user", JSON.stringify(data[0]))
-        return true
+
+    const user = (data?.[0] as AuthUser | undefined) ?? null
+    if (user) {
+        sessionStorage.setItem("user", JSON.stringify(user))
     }
-    return false
+    return user
 }

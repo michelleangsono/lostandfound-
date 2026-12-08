@@ -2,7 +2,7 @@
 
 import { Home, Flag, CheckCircle, User } from "lucide-react"
 
-type View = "home" | "claims" | "report" | "detail"
+type View = "home" | "claims" | "report" | "profile" | "detail"
 
 export function BottomNav({
   view,
@@ -40,7 +40,12 @@ export function BottomNav({
         <CheckCircle size={22} />
         <span className="text-[11px] font-medium">Claims</span>
       </button>
-      <button className="flex flex-col items-center gap-1.5 text-zinc-500 hover:text-zinc-400 transition-colors">
+      <button
+        onClick={() => setView("profile")}
+        className={`flex flex-col items-center gap-1.5 transition-colors ${
+          view === "profile" ? "text-[#3b82f6]" : "text-zinc-500 hover:text-zinc-400"
+        }`}
+      >
         <User size={22} />
         <span className="text-[11px] font-medium">Profile</span>
       </button>
